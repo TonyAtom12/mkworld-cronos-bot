@@ -430,15 +430,20 @@ async def slash_top(interaction: discord.Interaction, cantidad: int, pista: str 
     tiempos = cargar_tiempos()
     resultados = []
 
+    modo = "normal"  # mismo criterio que !top
+
     if pista:
         pista_abrev = pista
-        for user_id, pistas in tiempos.items():
-            if pista_abrev in pistas:
-                resultados.append((user_id, pistas[pista_abrev]))
+        for user_id, modos in tiempos.items():
+            tiempos_modo = modos.get(modo, {})
+            if pista_abrev in tiempos_modo:
+                resultados.append((user_id, tiempos_modo[pista_abrev]))
     else:
-        for user_id, pistas_dict in tiempos.items():
-            for abrev, tiempo in pistas_dict.items():
+        for user_id, modos in tiempos.items():
+            tiempos_modo = modos.get(modo, {})
+            for abrev, tiempo in tiempos_modo.items():
                 resultados.append((user_id, tiempo, abrev))
+
 
     resultados.sort(key=lambda x: x[1])
     resultados = resultados[:cantidad]
