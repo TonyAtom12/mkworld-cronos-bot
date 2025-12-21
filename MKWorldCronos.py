@@ -4,6 +4,7 @@ from discord.ext import commands
 from discord import app_commands
 from Tracks import tracks_por_copa
 import unicodedata
+from discord.app_commands import checks
 from discord import Embed
 from Tiempos import agregar_tiempo, cargar_tiempos, guardar_tiempos, obtener_tiempos_usuario
 import re
@@ -20,6 +21,22 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 tree = bot.tree  # Para los slash commands
 
 # --- Funciones auxiliares ---
+
+def mover_usuario_a_legacy(tiempos, user_id: str):
+    tiempos.setdefault("active", {})
+    tiempos.setdefault("legacy", {})
+
+    # Compatibilidad con estructura antigua
+    if user_id in tiempos:
+        tiempos["active"][user_id] = tiempos.pop(user_id)
+
+    if user_id not in tiempos["active"]:
+        return False  # no existe o ya está en legacy
+
+    tiempos["legacy"][user_id] = tiempos["active"].pop(user_id)
+    return True
+
+
 def normalizar(texto):
     texto = texto.lower()
     return ''.join(
@@ -359,6 +376,45 @@ async def pista_autocomplete(interaction: discord.Interaction, current: str):
         for nombre, codigo in lista_pistas if current.lower() in nombre.lower()
     ]
     return opciones[:25]  # max 25 opciones para autocomplete
+
+@tree.command(name="legacy_mandar", description="Mueve un jugador a legacy (mantiene sus tiempos)")
+@checks.has_permissions(administrator=True)
+@app_commands.describe(usuario="Jugador que quieres mover a legacy")
+async def legacy_mandar(
+    interaction: discord.Interaction,
+    usuario: discord.Member
+):
+    tiempos = cargar_tiempos()
+    uid = str(usuario.id)
+
+    movido = mover_usuario_a_legacy(tiempos, uid)
+
+    if not movido:
+        await interaction.response.send_message(
+            f"⚠️ **{usuario.display_name}** ya está en legacy o no tiene tiempos.",
+            ephemeral=True
+        )
+        return
+
+    guardar_tiempos(tiempos)
+
+    await interaction.response.send_message(
+        f"📦 **{usuario.display_name}** ha sido movido a **LEGACY**.\n"
+        f"Sus tiempos se conservan intactos.",
+        ephemeral=False
+    )
+
+
+@legacy_mandar.error
+async def legacy_mandar_error(interaction: discord.Interaction, error):
+    if isinstance(error, app_commands.errors.MissingPermissions):
+        await interaction.response.send_message(
+            "⛔ No tienes permisos para usar este comando.",
+            ephemeral=True
+        )
+
+
+
 
 @tree.command(name="guardar_tiempo", description="Guarda tu tiempo para una pista")
 @app_commands.describe(
