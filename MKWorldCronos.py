@@ -540,8 +540,9 @@ async def podium(ctx):
     Asigna por pista. Empates reciben la misma medalla.
     Muestra podio (top 3) con sus avatares y un top-10 resumido.
     """
-    tiempos = cargar_tiempos()  # { user_id: { "normal": {track: time}, "nito": {...} } }
-
+    tiempos_raw = cargar_tiempos()
+    tiempos = tiempos_raw.get("active", tiempos_raw)
+    
     # 1) Recolectar tiempos por pista en modo normal
     por_pista = defaultdict(list)  # track -> [(user_id, time)]
     for user_id, modos in tiempos.items():
