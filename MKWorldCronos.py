@@ -83,8 +83,10 @@ def encontrar_codigo_por_nombre(nombre_busqueda):
 
 def guardar_tiempos_usuario(user_id, tiempos_usuario):
     tiempos = cargar_tiempos()
-    tiempos[user_id] = tiempos_usuario
+    tiempos.setdefault("active", {})
+    tiempos["active"][user_id] = tiempos_usuario
     guardar_tiempos(tiempos)
+
 
 # Para autocompletado: lista con (nombre_pista, codigo)
 lista_pistas = []
@@ -224,7 +226,8 @@ async def top(ctx, cantidad: int, *, pista: str = None):
         modo = "nito"
         pista = pista.lower().replace("shroomless", "").strip()
 
-    tiempos = cargar_tiempos()
+    tiempos_raw = cargar_tiempos()
+    tiempos = tiempos_raw.get("active", tiempos_raw)
 
     fields = []
     title = f"🏆 Top {cantidad} {'de ' + pista if pista else 'de todas las pistas'} ({modo})"
@@ -318,19 +321,23 @@ async def mis_tiempos(ctx):
 
 
 @bot.command()
-async def borrar_tiempo(ctx, pista_abrev: str):
+async def borrar_tiempo(ctx, pista_abrev: str, modo: str = "normal"):
     user_id = str(ctx.author.id)
     pista_abrev = pista_abrev.upper()
-    tiempos_usuario = obtener_tiempos_usuario(user_id)
+    modo = "nito" if modo.lower() == "nito" else "normal"
 
-    if pista_abrev not in tiempos_usuario:
-        await ctx.send(f"❌ No tienes ningún tiempo guardado para la pista `{pista_abrev}`.")
+    tiempos = cargar_tiempos()
+    tiempos.setdefault("active", {})
+
+    usuario = tiempos["active"].get(user_id)
+    if not usuario or pista_abrev not in usuario.get(modo, {}):
+        await ctx.send("❌ No tienes ese tiempo guardado.")
         return
 
-    tiempos_usuario.pop(pista_abrev)
-    guardar_tiempos_usuario(user_id, tiempos_usuario)
+    usuario[modo].pop(pista_abrev)
+    guardar_tiempos(tiempos)
+    await ctx.send("✅ Tiempo borrado correctamente.")
 
-    await ctx.send(f"✅ Tiempo para la pista `{pista_abrev}` borrado correctamente.")
 
 @bot.command(name="ayuda")
 async def ayuda(ctx):
@@ -499,7 +506,8 @@ async def slash_guardar_tiempo(
 @app_commands.describe(cantidad="Número de jugadores a mostrar", pista="Nombre de la pista")
 @app_commands.autocomplete(pista=pista_autocomplete)
 async def slash_top(interaction: discord.Interaction, cantidad: int, pista: str = None):
-    tiempos = cargar_tiempos()
+    tiempos_raw = cargar_tiempos()
+    tiempos = tiempos_raw.get("active", tiempos_raw)
     resultados = []
 
     modo = "normal"  # mismo criterio que !top
