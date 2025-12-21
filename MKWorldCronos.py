@@ -6,7 +6,7 @@ from Tracks import tracks_por_copa
 import unicodedata
 from discord.app_commands import checks
 from discord import Embed
-from Tiempos import agregar_tiempo, cargar_tiempos, guardar_tiempos, obtener_tiempos_usuario
+from Tiempos import agregar_tiempo, cargar_tiempos, guardar_tiempos, obtener_tiempos_usuario,obtener_tiempos_usuario_completo
 import re
 import random
 from collections import defaultdict
@@ -279,9 +279,12 @@ async def top(ctx, cantidad: int, *, pista: str = None):
 @bot.command()
 async def mis_tiempos(ctx):
     user_id = str(ctx.author.id)
-    tiempos_usuario = obtener_tiempos_usuario(user_id)
+    datos = obtener_tiempos_usuario_completo(user_id)
 
-    if not tiempos_usuario:
+    normal = datos.get("normal", {})
+    nito = datos.get("nito", {})
+
+    if not normal and not nito:
         await ctx.send("❌ No tienes tiempos guardados aún.")
         return
 
@@ -293,10 +296,23 @@ async def mis_tiempos(ctx):
 
     embed.set_thumbnail(url=ctx.author.display_avatar.url)
 
-    for pista, tiempo in tiempos_usuario.items():
-        nombre_completo = Obtener_Nombre_Completo(pista)
-        tiempo_bonito = formato_bonito(tiempo)
-        embed.add_field(name=f"__{nombre_completo.upper()}__", value=tiempo_bonito, inline=True)
+    if normal:
+        for pista, tiempo in normal.items():
+            nombre = Obtener_Nombre_Completo(pista)
+            embed.add_field(
+                name=f"🏁 {nombre}",
+                value=formato_bonito(tiempo),
+                inline=True
+            )
+
+    if nito:
+        for pista, tiempo in nito.items():
+            nombre = Obtener_Nombre_Completo(pista)
+            embed.add_field(
+                name=f"🍄❌ {nombre}",
+                value=formato_bonito(tiempo),
+                inline=True
+            )
 
     await ctx.send(embed=embed)
 

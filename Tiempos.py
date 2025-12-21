@@ -3,30 +3,56 @@ import os
 
 archivo_tiempos = "Tiempos.json"
 
+
 def cargar_tiempos():
     if os.path.exists(archivo_tiempos):
-        with open(archivo_tiempos, "r") as f:
+        with open(archivo_tiempos, "r", encoding="utf-8") as f:
             return json.load(f)
-    else:
-        return {}
+    return {}
+
 
 def guardar_tiempos(tiempos):
-    with open(archivo_tiempos, "w") as f:
+    with open(archivo_tiempos, "w", encoding="utf-8") as f:
         json.dump(tiempos, f, indent=4)
+
+
+def _asegurar_estructura(tiempos):
+    """
+    Garantiza que existen los bloques active y legacy
+    """
+    tiempos.setdefault("active", {})
+    tiempos.setdefault("legacy", {})
+    return tiempos
+
 
 def agregar_tiempo(user_id, pista, tiempo_segundos, modo="normal"):
     tiempos = cargar_tiempos()
+    tiempos = _asegurar_estructura(tiempos)
 
-    if user_id not in tiempos:
-        tiempos[user_id] = {"normal": {}, "nito": {}}
+    usuario = tiempos["active"].setdefault(
+        user_id,
+        {"normal": {}, "nito": {}}
+    )
 
-    if modo not in tiempos[user_id]:
-        tiempos[user_id][modo] = {}
+    usuario.setdefault("normal", {})
+    usuario.setdefault("nito", {})
 
-    tiempos[user_id][modo][pista] = tiempo_segundos
+    usuario[modo][pista] = tiempo_segundos
     guardar_tiempos(tiempos)
+
 
 def obtener_tiempos_usuario(user_id, modo="normal"):
     tiempos = cargar_tiempos()
-    usuario = tiempos.get(user_id, {})
-    return usuario.get(modo, {})
+    tiempos = _asegurar_estructura(tiempos)
+
+    return tiempos["active"].get(user_id, {}).get(modo, {})
+
+
+def obtener_tiempos_usuario_completo(user_id):
+    tiempos = cargar_tiempos()
+    tiempos.setdefault("active", {})
+    usuario = tiempos["active"].get(user_id, {})
+    return {
+        "normal": usuario.get("normal", {}),
+        "nito": usuario.get("nito", {})
+    }
